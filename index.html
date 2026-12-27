@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Znikacz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23232627'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23ff4f7b' stroke-width='7' stroke-dasharray='62 9 14 9 8 12'/%3E%3C/svg%3E">
+<style>
+:root{--tlo:#3a3e40;--panel:#232627;--pole:#303436;--linia:#4a4f52;--tekst:#eceeee;--cichy:#a9b0b2;--maska:#ff4f7b;--ok:#7fd1a5}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--tlo);color:var(--tekst);font:15px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid #000}
+h1{font-size:20px;font-weight:650;margin:0}
+.autor{color:var(--cichy);font-size:13px;margin:0 auto 0 6px}
+main{flex:1;display:flex;min-height:0}
+aside{width:268px;flex:none;background:var(--panel);padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+#scena{flex:1;position:relative;min-width:0;overflow:hidden}
+#widok{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none}
+#widok.reka{cursor:grab}#widok.krzyz{cursor:crosshair}#widok.czeka{cursor:progress}
+button{font:inherit;color:var(--tekst);background:var(--pole);border:1px solid var(--linia);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover:not(:disabled){background:#3c4144}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.narz{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.narz button[aria-pressed=true]{border-color:var(--maska);box-shadow:inset 0 0 0 1px var(--maska)}
+#wymaz{background:var(--maska);border-color:var(--maska);color:#210610;font-weight:700;font-size:18px;padding:12px;width:100%}
+#wymaz:hover:not(:disabled){background:#ff7296}
+h2{font-size:14px;font-weight:600;margin:0 0 7px}
+label{display:block}
+.wiersz{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input[type=range]{width:100%;accent-color:var(--maska);margin:6px 0 0}
+input[type=checkbox]{accent-color:var(--maska);width:17px;height:17px;margin:0;flex:none}
+.znak{display:flex;gap:9px;align-items:center;cursor:pointer;margin-top:9px}
+select{font:inherit;color:var(--tekst);background:var(--pole);border:1px solid var(--linia);border-radius:6px;padding:5px;width:100%}
+.strony{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.cichy{color:var(--cichy);font-size:13px;margin:7px 0 0}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--tlo);padding:24px}
+#start>div{max-width:480px;border:2px dashed #747c80;border-radius:14px;padding:34px 38px}
+#start p{margin:0 0 14px}#start .duzy{font-size:23px;font-weight:600;line-height:1.25}
+#start button{font-size:17px;padding:10px 18px;background:var(--maska);border-color:var(--maska);color:#210610;font-weight:700}
+#start.nad>div{border-color:var(--maska)}
+footer{background:var(--panel);border-top:1px solid #000;padding:6px 14px;display:flex;gap:14px;align-items:center;min-height:38px;font-size:14px}
+#stan{flex:1}#stan.blad{color:#ff9d9d}#stan.ok{color:var(--ok)}
+#pasek{width:240px;height:9px;background:#111;border-radius:5px;overflow:hidden}
+#pasek i{display:block;height:100%;width:0;background:var(--maska)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Znikacz</h1><span class="autor">autor Adam Bryks 2026 · v1.00</span>
+  <button id="otworz">Otwórz zdjęcie</button>
+  <button id="cofnij" title="Ctrl+Z" disabled>Cofnij</button>
+  <button id="ponow" title="Ctrl+Y" disabled>Ponów</button>
+  <button id="porownaj" title="Przytrzymaj, żeby zobaczyć oryginał" disabled>Pokaż oryginał</button>
+  <button id="png" disabled>Zapisz PNG</button>
+  <button id="jpg" disabled>Zapisz JPG</button>
+  <input id="plik" type="file" accept="image/*" hidden>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2>Czym zaznaczasz</h2>
+      <div class="narz" id="narz">
+        <button data-n="pedzel" aria-pressed="true" title="Klawisz B">Pędzel</button>
+        <button data-n="gumka" aria-pressed="false" title="Klawisz E">Gumka</button>
+        <button data-n="lasso" aria-pressed="false" title="Klawisz L">Lasso</button>
+        <button data-n="prostokat" aria-pressed="false" title="Klawisz R">Prostokąt</button>
+      </div>
+    </section>
+    <label><span class="wiersz"><span>Grubość pędzla</span><span id="grubTxt"></span></span>
+      <input id="grub" type="range" min="2" max="400" value="40"></label>
+    <section>
+      <button id="wymaz" disabled>Wymaż</button>
+      <label class="znak"><input type="checkbox" id="auto"> Wymazuj od razu po zaznaczeniu</label>
+      <button id="czysc" style="width:100%;margin-top:10px" disabled>Usuń zaznaczenie</button>
+    </section>
+    <section>
+      <h2>Dorysuj brzegi</h2>
+      <div class="strony">
+        <label>Lewo <span></span><input type="range" class="brzeg" data-s="l" min="0" max="40" value="0"></label>
+        <label>Prawo <span></span><input type="range" class="brzeg" data-s="p" min="0" max="40" value="0"></label>
+        <label>Góra <span></span><input type="range" class="brzeg" data-s="g" min="0" max="40" value="0"></label>
+        <label>Dół <span></span><input type="range" class="brzeg" data-s="d" min="0" max="40" value="0"></label>
+      </div>
+      <button id="dorysuj" style="width:100%;margin-top:9px" disabled>Dorysuj</button>
+    </section>
+    <section>
+      <h2><label for="silnik">Na czym liczyć</label></h2>
+      <select id="silnik"><option value="auto">Automatycznie</option><option value="gpu">Karta graficzna</option><option value="cpu">Procesor (wolniej)</option></select>
+      <p class="cichy" id="silnikTxt"></p>
+    </section>
+    <p class="cichy">Kółko myszy: powiększenie. Prawy przycisk albo spacja: przesuwanie. Klawisze [ i ]: grubość. 0: całe zdjęcie.</p>
+    <p class="cichy">Model AI: LaMa (Apache 2.0), wersja z OpenCV Zoo.</p>
+  </aside>
+  <div id="scena">
+    <canvas id="widok"></canvas>
+    <div id="start"><div>
+      <p class="duzy">Zamaluj to, co ma zniknąć ze zdjęcia.</p>
+      <p>Przeciągnij tu zdjęcie, wklej je przez Strg+V albo wybierz plik.</p>
+      <p><button id="otworz2">Wybierz zdjęcie</button></p>
+      <p class="cichy">Zdjęcia zostają na Twoim komputerze. Przy pierwszym wymazywaniu program raz pobiera model AI (ok. 90 MB).</p>
+    </div></div>
+  </div>
+</main>
+<footer><span id="stan" role="status">Otwórz zdjęcie, żeby zacząć.</span><div id="pasek" hidden><i></i></div><button id="przerwij" hidden>Przerwij</button></footer>
+
+<script id="robotnik" type="text/plain">
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const MODELE=['https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/inpainting_lama/inpainting_lama_2025jan.onnx',
+ 'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx'];
+let sesja;
+async function pobierz(){
+  let schowek=null;
+  try{schowek=await caches.open('znikacz-model-1');
+    for(const u of MODELE){const r=await schowek.match(u);if(r)return await r.arrayBuffer()}
+  }catch(e){}
+  let blad;
+  for(const u of MODELE){
+    try{
+      const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+      const ile=+r.headers.get('content-length')||0,cz=r.body.getReader(),kaw=[];let n=0;
+      for(;;){const{done,value}=await cz.read();if(done)break;kaw.push(value);n+=value.length;postMessage({t:'pobieranie',n,ile})}
+      if(n<2e7||(ile&&n<ile))throw new Error('niepełny plik');
+      const b=new Blob(kaw);
+      if(schowek)try{await schowek.put(u,new Response(b))}catch(e){}
+      return await b.arrayBuffer();
+    }catch(e){blad=e}
+  }
+  throw new Error('Nie udało się pobrać modelu AI ('+blad.message+').');
+}
+async function licz(obraz,maska){
+  const T=ort.Tensor,we={image:new T('float32',obraz,[1,3,512,512]),mask:new T('float32',maska,[1,1,512,512])};
+  const wy=await sesja.run(we),o=wy[sesja.outputNames[0]];
+  const d=o.data?o.data:await o.getData();return new Float32Array(d);
+}
+// Próba na łagodnym przejściu szarości: zły sterownik karty dałby tu śmieci.
+async function proba(){
+  const N=512*512,o=new Float32Array(3*N),m=new Float32Array(N);
+  for(let i=0;i<N;i++){const x=i%512,y=i>>9;o[i]=o[i+N]=o[i+2*N]=.3+.4*x/512;if(x>200&&x<300&&y>200&&y<300)m[i]=1}
+  const w=await licz(o,m);let s=0,n=0;
+  for(let i=0;i<N;i++)if(m[i]){s+=Math.abs(w[i]-o[i]*255);n++}
+  if(!(s/n<30))throw new Error('karta graficzna liczy błędnie');
+}
+onmessage=async e=>{const z=e.data;
+  try{
+    if(z.t==='start'){
+      const gpu=z.gpu;
+      if(gpu){if(!self.navigator.gpu)throw new Error('brak WebGPU');
+        if(!await navigator.gpu.requestAdapter({powerPreference:'high-performance'}))throw new Error('brak karty dla WebGPU')}
+      const buf=await pobierz();postMessage({t:'ladowanie'});
+      importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
+      ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
+      if(gpu)try{ort.env.webgpu.powerPreference='high-performance'}catch(e){}
+      sesja=await ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:[gpu?'webgpu':'wasm'],logSeverityLevel:3});
+      if(gpu)await proba();
+      postMessage({t:'gotowy'});
+    }else{const w=await licz(z.obraz,z.maska);postMessage({t:'wynik',w},[w.buffer])}
+  }catch(err){postMessage({t:'blad',b:String(err&&err.message||err)})}
+};
+</script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),R=512;
+const widok=$('widok'),vc=widok.getContext('2d');
+const nowe=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+let obr=null,ox=null,mas=null,mx=null,oryg=null,nazwa='zdjecie';
+let zoom=1,px=0,py=0,narz='pedzel',kursor=null,spacja=false,zajety=false,stop=false,oryginal=false,rys=null;
+let hist=[],hi=0;
+function stan(t,k=''){$('stan').textContent=t;$('stan').className=k}
+function pasek(u){$('pasek').hidden=u===null;if(u!==null)$('pasek').firstChild.style.width=(100*u)+'%'}
+
+/* ---------- widok ---------- */
+let klatka=0;
+function rysuj(){if(!klatka)klatka=requestAnimationFrame(()=>{klatka=0;maluj()})}
+function maluj(){
+  const d=devicePixelRatio||1,w=Math.round(widok.clientWidth*d),h=Math.round(widok.clientHeight*d);
+  if(widok.width!==w||widok.height!==h){widok.width=w;widok.height=h}
+  vc.setTransform(1,0,0,1,0,0);vc.clearRect(0,0,w,h);if(!obr)return;
+  vc.setTransform(zoom*d,0,0,zoom*d,px*d,py*d);
+  vc.imageSmoothingEnabled=zoom<3;vc.imageSmoothingQuality='high';
+  if(oryginal){vc.drawImage(oryg.c,oryg.x,oryg.y);return}
+  // szachownica pod przezroczystymi zdjęciami
+  vc.fillStyle='#8b9194';vc.fillRect(0,0,obr.width,obr.height);
+  vc.drawImage(obr,0,0);
+  vc.globalAlpha=.55;vc.drawImage(mas,0,0);vc.globalAlpha=1;
+  vc.lineWidth=1.5/zoom;
+  if(rys&&rys.pkt){vc.beginPath();
+    if(narz==='prostokat'){const[a,b]=[rys.pkt[0],rys.pkt.at(-1)];vc.rect(a.x,a.y,b.x-a.x,b.y-a.y)}
+    else rys.pkt.forEach((p,i)=>i?vc.lineTo(p.x,p.y):vc.moveTo(p.x,p.y));
+    vc.fillStyle='rgba(255,79,123,.35)';vc.fill();vc.strokeStyle='#fff';vc.stroke()}
+  if(kursor&&!zajety&&!spacja&&(narz==='pedzel'||narz==='gumka')){
+    const r=grub()/2;vc.beginPath();vc.arc(kursor.x,kursor.y,r,0,7);vc.strokeStyle='#000';vc.lineWidth=3/zoom;vc.stroke();
+    vc.strokeStyle='#fff';vc.lineWidth=1.4/zoom;vc.stroke()}
+}
+function dopasuj(){if(!obr)return;const w=widok.clientWidth,h=widok.clientHeight;
+  zoom=Math.min((w-30)/obr.width,(h-30)/obr.height,4);px=(w-obr.width*zoom)/2;py=(h-obr.height*zoom)/2;rysuj()}
+const grub=()=>+$('grub').value;
+function pokazGrub(){$('grubTxt').textContent=grub()+' px';rysuj()}
+function wzgl(e){const r=widok.getBoundingClientRect();return{x:(e.clientX-r.left-px)/zoom,y:(e.clientY-r.top-py)/zoom}}
+function odswiez(){
+  const j=!!obr&&!zajety;
+  for(const i of['porownaj','png','jpg','dorysuj','czysc','wymaz'])$(i).disabled=!j;
+  $('otworz').disabled=zajety;$('silnik').disabled=zajety;
+  $('cofnij').disabled=!j||hi===0;$('ponow').disabled=!j||hi>=hist.length;
+  $('przerwij').hidden=!zajety;
+  widok.className=zajety?'czeka':spacja?'reka':narz==='lasso'||narz==='prostokat'?'krzyz':'';
+  rysuj();
+}
+
+/* ---------- historia ---------- */
+function dopisz(w){hist.length=hi;hist.push(w);hi++;
+  let b=0;for(let i=hist.length-1;i>=0;i--){b+=hist[i].bajty;if(b>7e8&&i<hist.length-1){hist.splice(0,i+1);hi=hist.length;break}}
+  odswiez()}
+function krok(wstecz){
+  if(zajety||!obr||rys||(wstecz?hi===0:hi>=hist.length))return;
+  const w=wstecz?hist[--hi]:hist[hi++],s=wstecz?w.przed:w.po;
+  if(w.calosc){ustaw(s.o,s.m,s.r);dopasuj()}
+  else{if(s.o)ox.putImageData(s.o,w.x,w.y);mx.putImageData(s.m,w.x,w.y)}
+  odswiez();
+}
+function ustaw(o,m,r){obr=o;ox=o.getContext('2d',{willReadFrequently:true});mas=m;mx=m.getContext('2d',{willReadFrequently:true});oryg=r}
+function ramka(x0,y0,x1,y1){x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));
+  x1=Math.min(obr.width,Math.ceil(x1));y1=Math.min(obr.height,Math.ceil(y1));return x1>x0&&y1>y0?{x:x0,y:y0,w:x1-x0,h:y1-y0}:null}
+
+/* ---------- pliki ---------- */
+async function wczytaj(f){
+  if(!f||zajety)return;
+  let b;try{b=await createImageBitmap(f)}catch(e){stan('Tego pliku nie da się otworzyć jako zdjęcia. Spróbuj JPG, PNG albo WebP.','blad');return}
+  if(b.width*b.height>1e8||Math.max(b.width,b.height)>16000){stan('To zdjęcie jest za duże ('+b.width+' × '+b.height+'). Zmniejsz je poniżej 100 megapikseli.','blad');return}
+  const o=nowe(b.width,b.height),r=nowe(b.width,b.height);
+  o.getContext('2d',{willReadFrequently:true}).drawImage(b,0,0);r.getContext('2d').drawImage(b,0,0);
+  ustaw(o,nowe(b.width,b.height),{c:r,x:0,y:0});
+  nazwa=(f.name||'zdjecie').replace(/\.[^.]*$/,'')||'zdjecie';hist=[];hi=0;
+  $('start').hidden=true;$('grub').value=Math.max(8,Math.min(400,Math.round(Math.max(b.width,b.height)/30)));pokazGrub();
+  dopasuj();odswiez();stan(b.width+' × '+b.height+' px. Zamaluj to, co ma zniknąć, i naciśnij „Wymaż”.');
+}
+async function zapisz(typ){
+  if(!obr||zajety)return;let c=obr;
+  if(typ==='jpg'){c=nowe(obr.width,obr.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(obr,0,0)}
+  const mime=typ==='jpg'?'image/jpeg':'image/png',n=nazwa+'_znikacz.'+typ;let u=null;
+  if(window.showSaveFilePicker)try{u=await showSaveFilePicker({suggestedName:n,types:[{accept:{[mime]:['.'+typ]}}]})}catch(e){if(e.name==='AbortError')return}
+  const b=await new Promise(r=>c.toBlob(r,mime,.95));
+  if(!b){stan('Nie udało się zapisać zdjęcia.','blad');return}
+  try{if(u){const s=await u.createWritable();await s.write(b);await s.close()}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+    stan('Zapisano: '+(u?u.name:n),'ok')}catch(e){stan('Nie udało się zapisać: '+e.message,'blad')}
+}
+
+/* ---------- silnik AI ---------- */
+const LIMIT_GPU=60000;
+let rob=null,robGpu=null,czeka=null,bezGpu=false;
+function wyslij(m,tr){return new Promise((ok,zle)=>{czeka={ok,zle};rob.postMessage(m,tr||[])})}
+function wylacz(){if(rob)rob.terminate();rob=null;robGpu=null;czeka=null}
+async function uruchom(gpu){
+  wylacz();
+  const url=URL.createObjectURL(new Blob([$('robotnik').textContent],{type:'text/javascript'}));
+  rob=new Worker(url);
+  rob.onerror=e=>{if(czeka)czeka.zle(new Error(e.message||'błąd silnika'))};
+  rob.onmessage=e=>{const z=e.data;
+    if(z.t==='pobieranie'){const mb=x=>(x/1048576).toFixed(0);stan('Pobieram model AI (tylko za pierwszym razem): '+mb(z.n)+(z.ile?' z '+mb(z.ile):'')+' MB');pasek(z.ile?z.n/z.ile:0)}
+    else if(z.t==='ladowanie'){stan('Uruchamiam model AI…');pasek(1);
+      // karta, która się zawiesza, nie może zatrzymać programu
+      if(gpu){const c=czeka;setTimeout(()=>{if(czeka===c&&robGpu===null)c.zle(new Error('za długo nie odpowiada'))},LIMIT_GPU)}}
+    else if(z.t==='blad')czeka.zle(new Error(z.b));
+    else czeka.ok(z.w)};
+  await wyslij({t:'start',gpu});robGpu=gpu;URL.revokeObjectURL(url);
+  $('silnikTxt').textContent=gpu?'Liczy karta graficzna.':'Liczy procesor, jedna łatka trwa kilka–kilkanaście sekund.';
+}
+async function przygotuj(){
+  const w=$('silnik').value;
+  if(rob&&robGpu!==null&&(w==='auto'||(w==='gpu')===robGpu))return;
+  if(w==='cpu'||(w==='auto'&&bezGpu))return uruchom(false);
+  try{await uruchom(true)}catch(e){
+    if(stop||e.message.startsWith('Nie udało się pobrać'))throw e;
+    if(w==='gpu')throw new Error('Karta graficzna nie zadziałała ('+e.message+'). Wybierz „Automatycznie” albo „Procesor”.');
+    console.warn('GPU:',e.message);bezGpu=true;await uruchom(false)}
+}
+async function model(o,m){
+  const o2=o.slice(),m2=m.slice();
+  try{return await wyslij({t:'licz',obraz:o,maska:m},[o.buffer,m.buffer])}
+  catch(e){if(stop||!robGpu||$('silnik').value==='gpu')throw e;
+    console.warn('GPU:',e.message);bezGpu=true;await uruchom(false);return wyslij({t:'licz',obraz:o2,maska:m2},[o2.buffer,m2.buffer])}
+}
+
+/* ---------- podział zaznaczenia na łatki ---------- */
+function plan(){
+  const W=obr.width,H=obr.height,s=Math.min(1,1200/Math.max(W,H)),w=Math.max(1,Math.ceil(W*s)),h=Math.max(1,Math.ceil(H*s));
+  const m=new Uint8Array(w*h),PAS=512;let ile=0;
+  for(let y=0;y<H;y+=PAS){const hh=Math.min(PAS,H-y),d=mx.getImageData(0,y,W,hh).data;
+    for(let i=3,k=0;i<d.length;i+=4,k++)if(d[i]){ile++;m[Math.min(h-1,((y+(k/W|0))*s)|0)*w+Math.min(w-1,((k%W)*s)|0)]=1}}
+  if(!ile)return{ile};
+  // odległość od najbliższego dobrego piksela = połowa grubości plamy
+  const D=new Float32Array(w*h),Q=1.414;
+  for(let i=0;i<D.length;i++)D[i]=m[i]?1e6:0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!D[i])continue;let v=D[i];
+    if(x)v=Math.min(v,D[i-1]+1);if(y){v=Math.min(v,D[i-w]+1);if(x)v=Math.min(v,D[i-w-1]+Q);if(x<w-1)v=Math.min(v,D[i-w+1]+Q)}D[i]=v}
+  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;if(!D[i])continue;let v=D[i];
+    if(x<w-1)v=Math.min(v,D[i+1]+1);if(y<h-1){v=Math.min(v,D[i+w]+1);if(x<w-1)v=Math.min(v,D[i+w+1]+Q);if(x)v=Math.min(v,D[i+w-1]+Q)}D[i]=v}
+  const lab=new Int32Array(w*h),st=new Int32Array(w*h),latki=[];let id=0;
+  for(let i0=0;i0<m.length;i0++){if(!m[i0]||lab[i0])continue;
+    id++;let n=0,gr=0,x0=w,y0=h,x1=0,y1=0;st[n++]=i0;lab[i0]=id;
+    while(n){const i=st[--n],x=i%w,y=i/w|0;if(D[i]>gr)gr=D[i];
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let b=Math.max(0,y-1);b<=Math.min(h-1,y+1);b++)for(let a=Math.max(0,x-1);a<=Math.min(w-1,x+1);a++){const j=b*w+a;if(m[j]&&!lab[j]){lab[j]=id;st[n++]=j}}}
+    const X0=Math.floor(x0/s),Y0=Math.floor(y0/s),X1=Math.min(W,Math.ceil((x1+1)/s)),Y1=Math.min(H,Math.ceil((y1+1)/s));
+    const g=Math.min(gr/s,Math.max(W,H)),dl=Math.max(X1-X0,Y1-Y0),mx1=Math.max(W,H);
+    // cienkie i długie (rysy, druty): kawałkami w pełnej ostrości; grube: w całości, żeby model widział otoczenie
+    const cienkie=2*g<70||dl>12*g,okno=Math.round(Math.max(R,Math.min(mx1,cienkie?8*g:1.5*dl)));
+    const mar=cienkie?Math.min(okno/4,Math.max(64*okno/R,1.5*g)):0,rdzen=okno-2*mar;
+    const nx=Math.max(1,Math.ceil((X1-X0)/rdzen-.15)),ny=Math.max(1,Math.ceil((Y1-Y0)/rdzen-.15));
+    const grupa=[];
+    for(let b=0;b<ny;b++)for(let a=0;a<nx;a++){
+      const l={id,okno,x0:Math.round(X0+(X1-X0)*a/nx),y0:Math.round(Y0+(Y1-Y0)*b/ny),x1:Math.round(X0+(X1-X0)*(a+1)/nx),y1:Math.round(Y0+(Y1-Y0)*(b+1)/ny)};
+      let c=0;for(let y=Math.floor(l.y0*s);y<Math.ceil(l.y1*s)&&y<h;y++)for(let x=Math.floor(l.x0*s);x<Math.ceil(l.x1*s)&&x<w;x++)if(lab[y*w+x]===id)c++;
+      if(!c)continue;
+      const p=polozenie(l);let dz=0,wsz=0;
+      for(let y=Math.max(0,Math.floor(p.y*s));y<Math.min(h,(p.y+okno)*s);y+=2)for(let x=Math.max(0,Math.floor(p.x*s));x<Math.min(w,(p.x+okno)*s);x+=2){wsz++;dz+=m[y*w+x]}
+      l.dziura=dz/(wsz||1);grupa.push(l)}
+    grupa.sort((a,b)=>a.dziura-b.dziura);latki.push(...grupa);
+  }
+  return{ile,latki,lab,w,h,s};
+}
+function polozenie(l){
+  const os=(a,b,roz)=>roz<=l.okno?Math.round((roz-l.okno)/2):Math.max(0,Math.min(roz-l.okno,Math.round((a+b-l.okno)/2)));
+  return{x:os(l.x0,l.x1,obr.width),y:os(l.y0,l.y1,obr.height)};
+}
+// Wycinek okna do 512×512; poza brzegiem zdjęcia lustrzane odbicie.
+function wytnij(src,p,okno,gladko){
+  const c=nowe(R,R),x=c.getContext('2d',{willReadFrequently:true}),k=R/okno,W=src.width,H=src.height;
+  x.imageSmoothingEnabled=gladko;x.imageSmoothingQuality='high';
+  for(let j=Math.floor(p.y/H);j*H<p.y+okno;j++)for(let i=Math.floor(p.x/W);i*W<p.x+okno;i++){
+    const ox0=i&1,oy0=j&1;
+    x.setTransform(ox0?-k:k,0,0,oy0?-k:k,((ox0?i+1:i)*W-p.x)*k,((oy0?j+1:j)*H-p.y)*k);x.drawImage(src,0,0)}
+  return x.getImageData(0,0,R,R).data;
+}
+const PIOR=6; // szerokość miękkiego przejścia (w pikselach okna 512)
+const zapas=l=>Math.ceil(PIOR*l.okno/R)+1;
+// Przy dorysowywaniu: na pasku styku znamy i oryginał, i wersję modelu. Różnicę koloru rozprowadzamy płynnie po całej dziurze.
+function wyrownaj(w,o,kr){
+  const N=R*R;
+  for(let k=0;k<3;k++){
+    const po=[];let n=R/4,v=new Float32Array(n*n),g=new Float32Array(n*n);
+    for(let i=0;i<N;i++)if(kr[i]>0&&kr[i]<99){const q=(i/R>>2)*n+(i%R>>2);v[q]+=o[i+k*N]*255-w[i+k*N];g[q]++}
+    po.push([n,v,g]);
+    while(n>1){const n2=n/2,v2=new Float32Array(n2*n2),g2=new Float32Array(n2*n2);
+      for(let i=0;i<n*n;i++){const q=(i/n>>1)*n2+(i%n>>1);v2[q]+=v[i];g2[q]+=g[i]}n=n2;v=v2;g=g2;po.push([n,v,g])}
+    let c=null,cn=0;const pr=(t,m,x,y)=>{x=Math.max(0,Math.min(m-1,x));y=Math.max(0,Math.min(m-1,y));const a=Math.min(m-1,Math.floor(x)+1),b=Math.min(m-1,Math.floor(y)+1),X=Math.floor(x),Y=Math.floor(y),u=x-X,z=y-Y;
+      return(t[Y*m+X]*(1-u)+t[Y*m+a]*u)*(1-z)+(t[b*m+X]*(1-u)+t[b*m+a]*u)*z};
+    for(let p=po.length-1;p>=0;p--){const[m,vv,gg]=po[p],t=new Float32Array(m*m);
+      for(let i=0;i<m*m;i++){const wyz=c?pr(c,cn,(i%m+.5)/2-.5,((i/m|0)+.5)/2-.5):0;t[i]=(vv[i]+wyz*12)/(gg[i]+12)}c=t;cn=m}
+    for(let i=0;i<N;i++)if(kr[i]<99)w[i+k*N]+=pr(c,cn,(i%R+.5)/4-.5,((i/R|0)+.5)/4-.5);
+  }
+}
+async function latka(l,pl){
+  const p=polozenie(l),N=R*R,a=wytnij(obr,p,l.okno,true),b=wytnij(mas,p,l.okno,true);
+  // kolejność kolorów BGR: na próbach dawała mniej przebarwień niż RGB
+  const o=new Float32Array(3*N),m=new Float32Array(N),kr=new Uint8Array(N).fill(99);
+  let front=[];
+  for(let i=0;i<N;i++){o[i]=a[4*i+2]/255;o[i+N]=a[4*i+1]/255;o[i+2*N]=a[4*i]/255;if(b[4*i+3]){m[i]=1;kr[i]=0;front.push(i)}}
+  for(let k=1;k<=PIOR;k++){const n=[];for(const i of front){const x=i%R,y=i/R|0;
+    for(let v=Math.max(0,y-1);v<=Math.min(R-1,y+1);v++)for(let u=Math.max(0,x-1);u<=Math.min(R-1,x+1);u++){const q=v*R+u;if(kr[q]===99){kr[q]=k;m[q]=1;n.push(q)}}}front=n}
+  const kopia=pl.wyrownaj&&o.slice(); // robotnik zabiera tablicę o
+  const w=await model(o,m);if(stop)return;
+  if(kopia)wyrownaj(w,kopia,kr);
+  const id=new ImageData(R,R),d=id.data;
+  for(let i=0;i<N;i++){d[4*i]=w[i+2*N];d[4*i+1]=w[i+N];d[4*i+2]=w[i];d[4*i+3]=kr[i]<=1?255:kr[i]===99?0:255*(PIOR+1-kr[i])/PIOR}
+  const mal=nowe(R,R);mal.getContext('2d').putImageData(id,0,0);
+  const z=zapas(l),f=ramka(l.x0-z,l.y0-z,l.x1+z,l.y1+z),cw=f.w,ch=f.h,duz=nowe(cw,ch),dx=duz.getContext('2d',{willReadFrequently:true});
+  dx.imageSmoothingQuality='high';dx.drawImage(mal,p.x-f.x,p.y-f.y,l.okno,l.okno);
+  const zr=dx.getImageData(0,0,cw,ch).data,ce=ox.getImageData(f.x,f.y,cw,ch),ma=mx.getImageData(f.x,f.y,cw,ch),c=ce.data;
+  for(let y=0,i=0;y<ch;y++){const Y=y+f.y,wy=Y>=l.y0&&Y<l.y1,r=Math.min(pl.h-1,(Y*pl.s)|0)*pl.w;
+    for(let x=0;x<cw;x++,i+=4){const X=x+f.x;let al;
+      if(ma.data[i+3]){if(!wy||X<l.x0||X>=l.x1||pl.lab[r+Math.min(pl.w-1,(X*pl.s)|0)]!==l.id)continue;al=1;ma.data[i+3]=0;c[i+3]=255}
+      else{al=zr[i+3]/255;if(!al||!c[i+3])continue}
+      c[i]+=(zr[i]-c[i])*al;c[i+1]+=(zr[i+1]-c[i+1])*al;c[i+2]+=(zr[i+2]-c[i+2])*al}}
+  ox.putImageData(ce,f.x,f.y);mx.putImageData(ma,f.x,f.y);
+}
+async function licz(pl,opis){
+  for(let i=0;i<pl.latki.length&&!stop;i++){
+    stan(opis+(pl.latki.length>1?', łatka '+(i+1)+' z '+pl.latki.length:'…'));pasek((i+.3)/pl.latki.length);
+    await latka(pl.latki[i],pl);maluj()}
+}
+async function wymaz(){
+  if(!obr||zajety)return;
+  const pl=plan();
+  if(!pl.ile){stan('Najpierw zamaluj na zdjęciu to, co ma zniknąć.','blad');return}
+  if(pl.ile>.85*obr.width*obr.height){stan('Zaznaczone jest prawie całe zdjęcie. Zostaw trochę tła, z którego program ma brać wzór.','blad');return}
+  const z=Math.max(...pl.latki.map(zapas)),f=ramka(Math.min(...pl.latki.map(l=>l.x0))-z,Math.min(...pl.latki.map(l=>l.y0))-z,Math.max(...pl.latki.map(l=>l.x1))+z,Math.max(...pl.latki.map(l=>l.y1))+z);
+  const przed={o:ox.getImageData(f.x,f.y,f.w,f.h),m:mx.getImageData(f.x,f.y,f.w,f.h)};
+  await praca(()=>licz(pl,'Wymazuję'),()=>dopisz({x:f.x,y:f.y,przed,po:{o:ox.getImageData(f.x,f.y,f.w,f.h),m:mx.getImageData(f.x,f.y,f.w,f.h)},bajty:16*f.w*f.h}),
+    ()=>{ox.putImageData(przed.o,f.x,f.y);mx.putImageData(przed.m,f.x,f.y)});
+}
+async function praca(zrob,dobrze,cofnij){
+  zajety=true;stop=false;odswiez();const t0=performance.now();let udane=false;
+  try{await przygotuj();await zrob();udane=!stop}catch(e){if(!stop)stan(e.message,'blad')}
+  zajety=false;pasek(null);
+  if(udane){dobrze();stan('Gotowe w '+((performance.now()-t0)/1000).toFixed(1)+' s. Jeśli coś zostało, zamaluj jeszcze raz.','ok')}
+  else{cofnij();if(stop)stan('Przerwane. Zdjęcie jest bez zmian.')}
+  stop=false;odswiez();
+}
+// Dorysowanie jednej strony: za nowym brzegiem stoi na chwilę lustrzane odbicie zdjęcia,
+// więc model ma wzór z obu stron i horyzont biegnie dalej prosto.
+async function strona(s,n){
+  const W=obr.width,H=obr.height,poz=s==='l'||s==='p',dl=poz?W:H,lus=Math.min(dl,Math.max(700,2*n));
+  const o0=obr,m0=mas,r0=oryg,T=poz?nowe(W+n+lus,H):nowe(W,H+n+lus),M=nowe(T.width,T.height);
+  const t=T.getContext('2d',{willReadFrequently:true}),q=M.getContext('2d',{willReadFrequently:true}),pocz=s==='l'||s==='g';
+  const a=pocz?lus+n:0,b=pocz?lus:dl; // położenie zdjęcia i początek dziury
+  if(poz){t.drawImage(o0,a,0);t.setTransform(-1,0,0,1,pocz?lus:2*dl+n,0)}else{t.drawImage(o0,0,a);t.setTransform(1,0,0,-1,0,pocz?lus:2*dl+n)}
+  t.drawImage(o0,0,0);t.setTransform(1,0,0,1,0,0);
+  q.fillStyle='#ff4f7b';poz?q.fillRect(b,0,n,H):q.fillRect(0,b,W,n);
+  ustaw(T,M,{c:r0.c,x:r0.x+(poz?a:0),y:r0.y+(poz?0:a)});dopasuj();maluj();
+  await licz({...plan(),wyrownaj:true},'Dorysowuję');if(stop)return;
+  const w=poz?W+n:W,h=poz?H:H+n,cx=poz&&pocz?lus:0,cy=!poz&&pocz?lus:0,o=nowe(w,h),m=nowe(w,h);
+  o.getContext('2d',{willReadFrequently:true}).drawImage(T,-cx,-cy);
+  m.getContext('2d',{willReadFrequently:true}).drawImage(m0,poz?a-cx:0,poz?0:a-cy);
+  ustaw(o,m,{c:r0.c,x:r0.x+(poz?a-cx:0),y:r0.y+(poz?0:a-cy)});dopasuj();maluj();
+}
+async function dorysuj(){
+  if(!obr||zajety)return;const v={},W=obr.width,H=obr.height;
+  document.querySelectorAll('.brzeg').forEach(b=>v[b.dataset.s]=Math.round(b.value/100*('lp'.includes(b.dataset.s)?W:H)));
+  if(!(v.l+v.p+v.g+v.d)){stan('Najpierw ustaw suwakiem, z której strony i ile dorysować.','blad');return}
+  const przed={o:obr,m:mas,r:oryg};
+  await praca(async()=>{for(const s of['l','p','g','d'])if(v[s]&&!stop)await strona(s,v[s])},
+    ()=>{dopisz({calosc:true,przed,po:{o:obr,m:mas,r:oryg},bajty:8*obr.width*obr.height});document.querySelectorAll('.brzeg').forEach(b=>{b.value=0;b.oninput()})},
+    ()=>{ustaw(przed.o,przed.m,przed.r);dopasuj()});
+}
+
+/* ---------- mysz ---------- */
+function kreska(a,b){const r=grub();mx.globalCompositeOperation=narz==='gumka'?'destination-out':'source-over';
+  mx.strokeStyle='#ff4f7b';mx.lineCap='round';mx.lineWidth=r;mx.beginPath();mx.moveTo(a.x,a.y);mx.lineTo(b.x+.01,b.y);mx.stroke();mx.globalCompositeOperation='source-over';
+  const q=rys.r,z=r/2+2;q[0]=Math.min(q[0],a.x-z,b.x-z);q[1]=Math.min(q[1],a.y-z,b.y-z);q[2]=Math.max(q[2],a.x+z,b.x+z);q[3]=Math.max(q[3],a.y+z,b.y+z)}
+widok.onpointerdown=e=>{
+  if(!obr||rys)return;widok.setPointerCapture(e.pointerId);
+  if(e.button!==0||spacja){rys={pan:true,x:e.clientX-px,y:e.clientY-py};return}
+  if(zajety)return;const p=wzgl(e);
+  rys={ost:p,r:[1e9,1e9,-1e9,-1e9],kopia:null};
+  if(narz==='lasso'||narz==='prostokat')rys.pkt=[p];
+  else{rys.kopia=nowe(obr.width,obr.height);rys.kopia.getContext('2d',{willReadFrequently:true}).drawImage(mas,0,0);kreska(p,p)}
+  rysuj()};
+widok.onpointermove=e=>{
+  kursor=wzgl(e);
+  if(rys&&rys.pan){px=e.clientX-rys.x;py=e.clientY-rys.y}
+  else if(rys){for(const z of(e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])){const p=wzgl(z);if(rys.pkt)rys.pkt.push(p);else{kreska(rys.ost,p);rys.ost=p}}}
+  rysuj()};
+widok.onpointerup=widok.onpointercancel=()=>{
+  if(!rys)return;const q=rys;rys=null;if(q.pan){rysuj();return}
+  let stara=q.kopia;
+  if(q.pkt){let P=q.pkt;if(narz==='prostokat'){const a=P[0],b=P.at(-1);P=[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}]}
+    for(const p of P){q.r[0]=Math.min(q.r[0],p.x-1);q.r[1]=Math.min(q.r[1],p.y-1);q.r[2]=Math.max(q.r[2],p.x+1);q.r[3]=Math.max(q.r[3],p.y+1)}
+    if(q.r[2]-q.r[0]<5&&q.r[3]-q.r[1]<5){rysuj();return}
+    stara=nowe(obr.width,obr.height);stara.getContext('2d',{willReadFrequently:true}).drawImage(mas,0,0);
+    mx.fillStyle='#ff4f7b';mx.beginPath();P.forEach((p,i)=>i?mx.lineTo(p.x,p.y):mx.moveTo(p.x,p.y));mx.closePath();mx.fill()}
+  const f=ramka(...q.r);
+  if(f){dopisz({x:f.x,y:f.y,przed:{m:stara.getContext('2d').getImageData(f.x,f.y,f.w,f.h)},po:{m:mx.getImageData(f.x,f.y,f.w,f.h)},bajty:8*f.w*f.h});
+    if($('auto').checked&&narz!=='gumka')wymaz()}
+  rysuj()};
+widok.onpointerleave=()=>{kursor=null;rysuj()};
+widok.oncontextmenu=e=>e.preventDefault();
+widok.addEventListener('wheel',e=>{e.preventDefault();if(!obr)return;const p=wzgl(e),z=Math.min(30,Math.max(.02,zoom*Math.exp(-e.deltaY*(e.deltaMode?.04:.0014))));
+  px+=p.x*(zoom-z);py+=p.y*(zoom-z);zoom=z;rysuj()},{passive:false});
+
+/* ---------- przyciski ---------- */
+function wybierz(n){narz=n;document.querySelectorAll('#narz button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===n));odswiez()}
+$('narz').onclick=e=>e.target.dataset.n&&!rys&&wybierz(e.target.dataset.n);
+$('grub').oninput=pokazGrub;
+$('otworz').onclick=$('otworz2').onclick=()=>$('plik').click();
+$('plik').onchange=e=>{wczytaj(e.target.files[0]);e.target.value=''};
+$('cofnij').onclick=()=>krok(true);$('ponow').onclick=()=>krok(false);
+$('png').onclick=()=>zapisz('png');$('jpg').onclick=()=>zapisz('jpg');
+$('wymaz').onclick=()=>wymaz();$('dorysuj').onclick=dorysuj;
+$('przerwij').onclick=()=>{stop=true;stan('Przerywam…');if(czeka){const c=czeka;wylacz();c.zle(new Error('przerwane'))}};
+$('czysc').onclick=()=>{const W=obr.width,H=obr.height,p=mx.getImageData(0,0,W,H);if(!p.data.some((v,i)=>i%4===3&&v))return;mx.clearRect(0,0,W,H);dopisz({x:0,y:0,przed:{m:p},po:{m:mx.getImageData(0,0,W,H)},bajty:8*W*H})};
+const po=$('porownaj');po.onpointerdown=()=>{oryginal=true;rysuj()};po.onpointerup=po.onpointerleave=po.onblur=()=>{oryginal=false;rysuj()};
+po.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){oryginal=true;rysuj()}};po.onkeyup=po.onpointerup;
+document.querySelectorAll('.brzeg').forEach(b=>{b.oninput=()=>b.previousElementSibling.textContent=b.value+' %';b.oninput()});
+addEventListener('keydown',e=>{
+  if(e.target.matches('select'))return;const k=e.key.toLowerCase();
+  if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();krok(!e.shiftKey)}else if(k==='y'){e.preventDefault();krok(false)}return}
+  if(e.key===' '&&!e.target.matches('button,input')){e.preventDefault();if(!spacja){spacja=true;odswiez()}return}
+  if(rys)return;
+  const n={b:'pedzel',e:'gumka',l:'lasso',r:'prostokat'}[k];if(n)wybierz(n);
+  if(k==='['||k===']'){$('grub').value=Math.round(grub()*(k==='['?.85:1.18)+(k===']'?1:0));pokazGrub()}
+  if(k==='0')dopasuj();if(k==='enter'&&!e.target.matches('button'))wymaz()});
+addEventListener('keyup',e=>{if(e.key===' '&&spacja){spacja=false;odswiez()}});
+addEventListener('paste',e=>{for(const i of e.clipboardData.items)if(i.type.startsWith('image/')){wczytaj(i.getAsFile());return}});
+addEventListener('dragover',e=>{e.preventDefault();$('start').className='nad'});addEventListener('dragleave',()=>$('start').className='');
+addEventListener('drop',e=>{e.preventDefault();$('start').className='';wczytaj(e.dataTransfer.files[0])});
+addEventListener('beforeunload',e=>{if(hist.length)e.preventDefault()});
+new ResizeObserver(rysuj).observe(widok);
+pokazGrub();odswiez();
+</script>
+</body>
+</html>
