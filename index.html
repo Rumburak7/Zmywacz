@@ -49,7 +49,7 @@ footer{background:var(--panel);border-top:1px solid #000;padding:6px 14px;displa
 </head>
 <body>
 <header>
-  <h1>Znikacz</h1><span class="autor">autor Adam Bryks 2026 · v1.01</span>
+  <h1>Znikacz</h1><span class="autor">autor Adam Bryks 2026 · v1.02</span>
   <button id="otworz">Otwórz zdjęcie</button>
   <button id="cofnij" title="Ctrl+Z" disabled>Cofnij</button>
   <button id="ponow" title="Ctrl+Y" disabled>Ponów</button>
@@ -153,7 +153,9 @@ onmessage=async e=>{const z=e.data;
       importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
       ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
       if(gpu)try{ort.env.webgpu.powerPreference='high-performance'}catch(e){}
-      sesja=await ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:[gpu?'webgpu':'wasm'],logSeverityLevel:3});
+      sesja=await ort.InferenceSession.create(new Uint8Array(buf),{executionProviders:[gpu?'webgpu':'wasm'],logSeverityLevel:3,
+        // bez tego karta NVIDIA dostaje spakowane wagi i liczy same śmieci
+        ...(gpu?{extra:{session:{disable_quant_qdq:'1'}}}:{})});
       if(gpu)await proba();
       postMessage({t:'gotowy'});
     }else{const w=await licz(z.obraz,z.maska);postMessage({t:'wynik',w},[w.buffer])}
@@ -249,7 +251,7 @@ async function zapisz(typ){
 }
 
 /* ---------- silnik AI ---------- */
-const LIMIT_GPU=60000;
+const LIMIT_GPU=120000;
 let rob=null,robGpu=null,czeka=null,bezGpu=false;
 function wyslij(m,tr){return new Promise((ok,zle)=>{czeka={ok,zle};rob.postMessage(m,tr||[])})}
 function wylacz(){if(rob)rob.terminate();rob=null;robGpu=null;czeka=null}
@@ -260,7 +262,7 @@ async function uruchom(gpu){
   rob.onerror=e=>{if(czeka)czeka.zle(new Error(e.message||'błąd silnika'))};
   rob.onmessage=e=>{const z=e.data;
     if(z.t==='pobieranie'){const mb=x=>(x/1048576).toFixed(0);stan('Pobieram model AI (tylko za pierwszym razem): '+mb(z.n)+(z.ile?' z '+mb(z.ile):'')+' MB');pasek(z.ile?z.n/z.ile:0)}
-    else if(z.t==='ladowanie'){stan('Uruchamiam model AI…');pasek(1);
+    else if(z.t==='ladowanie'){stan(gpu?'Uruchamiam kartę graficzną, za pierwszym razem po otwarciu programu trwa to ok. 20–30 sekund…':'Uruchamiam model AI…');pasek(1);
       // karta, która się zawiesza, nie może zatrzymać programu
       if(gpu){const c=czeka;setTimeout(()=>{if(czeka===c&&robGpu===null)c.zle(new Error('za długo nie odpowiada'))},LIMIT_GPU)}}
     else if(z.t==='blad')czeka.zle(new Error(z.b));
