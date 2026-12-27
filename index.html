@@ -49,7 +49,7 @@ footer{background:var(--panel);border-top:1px solid #000;padding:6px 14px;displa
 </head>
 <body>
 <header>
-  <h1>Znikacz</h1><span class="autor">autor Adam Bryks 2026 · v1.00</span>
+  <h1>Znikacz</h1><span class="autor">autor Adam Bryks 2026 · v1.01</span>
   <button id="otworz">Otwórz zdjęcie</button>
   <button id="cofnij" title="Ctrl+Z" disabled>Cofnij</button>
   <button id="ponow" title="Ctrl+Y" disabled>Ponów</button>
@@ -337,6 +337,27 @@ function wytnij(src,p,okno,gladko){
 }
 const PIOR=6; // szerokość miękkiego przejścia (w pikselach okna 512)
 const zapas=l=>Math.ceil(PIOR*l.okno/R)+1;
+// Duża dziura w pełnym oknie łapie zielonkawy odcień, a w obrazie o połowę mniejszym nie.
+// Dlatego przy dorysowywaniu szczegóły są z pełnego przebiegu, a ogólny kolor ze zmniejszonego.
+function zgrubne(o,m){
+  const N=R*R,h=R/2,o2=new Float32Array(3*N),m2=new Float32Array(N);
+  for(let y=0;y<R;y++)for(let x=0;x<R;x++){const X=2*(x<h?x:R-1-x),Y=2*(y<h?y:R-1-y),i=Y*R+X,q=y*R+x;
+    m2[q]=m[i]||m[i+1]||m[i+R]||m[i+R+1]?1:0;
+    for(let k=0;k<3*N;k+=N)o2[q+k]=(o[i+k]+o[i+1+k]+o[i+R+k]+o[i+R+1+k])/4}
+  return{o:o2,m:m2};
+}
+function rozmyj(t,n,r){ // średnia ruchoma, trzy razy w obu kierunkach
+  for(let p=0;p<3;p++)for(const[a,b]of[[1,n],[n,1]]){const u=new Float32Array(n*n);
+    for(let j=0;j<n;j++){let s=0;const g=i=>t[j*b+Math.max(0,Math.min(n-1,i))*a];for(let i=-r;i<=r;i++)s+=g(i);
+      for(let i=0;i<n;i++){u[j*b+i*a]=s/(2*r+1);s+=g(i+r+1)-g(i-r)}}t=u}
+  return t}
+function kolory(w,c){
+  const N=R*R,h=R/2;
+  for(let k=0;k<3*N;k+=N){let d=new Float32Array(h*h);
+    for(let y=0;y<h;y++)for(let x=0;x<h;x++){const i=2*y*R+2*x+k;d[y*h+x]=c[y*R+x+k]-(w[i]+w[i+1]+w[i+R]+w[i+R+1])/4}
+    d=rozmyj(d,h,4);
+    for(let y=0;y<R;y++)for(let x=0;x<R;x++)w[y*R+x+k]+=d[(y>>1)*h+(x>>1)]}
+}
 // Przy dorysowywaniu: na pasku styku znamy i oryginał, i wersję modelu. Różnicę koloru rozprowadzamy płynnie po całej dziurze.
 function wyrownaj(w,o,kr){
   const N=R*R;
@@ -361,9 +382,11 @@ async function latka(l,pl){
   for(let i=0;i<N;i++){o[i]=a[4*i+2]/255;o[i+N]=a[4*i+1]/255;o[i+2*N]=a[4*i]/255;if(b[4*i+3]){m[i]=1;kr[i]=0;front.push(i)}}
   for(let k=1;k<=PIOR;k++){const n=[];for(const i of front){const x=i%R,y=i/R|0;
     for(let v=Math.max(0,y-1);v<=Math.min(R-1,y+1);v++)for(let u=Math.max(0,x-1);u<=Math.min(R-1,x+1);u++){const q=v*R+u;if(kr[q]===99){kr[q]=k;m[q]=1;n.push(q)}}}front=n}
-  const kopia=pl.wyrownaj&&o.slice(); // robotnik zabiera tablicę o
+  const kopia=pl.wyrownaj&&o.slice(),zgr=pl.wyrownaj&&zgrubne(o,m); // robotnik zabiera tablicę o
   const w=await model(o,m);if(stop)return;
-  if(kopia)wyrownaj(w,kopia,kr);
+  if(kopia){
+    const c=await model(zgr.o,zgr.m);if(stop)return;
+    kolory(w,c);wyrownaj(w,kopia,kr)}
   const id=new ImageData(R,R),d=id.data;
   for(let i=0;i<N;i++){d[4*i]=w[i+2*N];d[4*i+1]=w[i+N];d[4*i+2]=w[i];d[4*i+3]=kr[i]<=1?255:kr[i]===99?0:255*(PIOR+1-kr[i])/PIOR}
   const mal=nowe(R,R);mal.getContext('2d').putImageData(id,0,0);
